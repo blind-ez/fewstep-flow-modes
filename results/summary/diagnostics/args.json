@@ -1,0 +1,39 @@
+{
+  "runs_dir": "runs/main_1d",
+  "widths": [
+    128,
+    256
+  ],
+  "widths_independent": [
+    32,
+    64,
+    128,
+    256
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "n_samples": 100000,
+  "z_max": 0.1,
+  "ot_batch_sizes": [
+    16,
+    64,
+    256,
+    1024
+  ],
+  "mc_groups": 400,
+  "mc_seed": 0,
+  "x_list": [
+    0.05,
+    0.1,
+    0.2,
+    0.3,
+    0.4
+  ],
+  "threads": 8,
+  "out_dir": "results/summary/diagnostics"
+}

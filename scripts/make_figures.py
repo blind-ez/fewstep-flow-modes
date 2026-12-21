@@ -2,7 +2,8 @@
 
 Figure 1: reproduction of L24 Fig. 3 and the obstacle-hit rate against NFE with exact velocities.
 Figure 2: obstacle-hit rate against NFE for trained networks under the three couplings.
-Figure 3: obstacle-hit rate against network width at a small and a large NFE.
+Figure 3: obstacle-hit rate from the independent coupling through minibatch OT to population OT,
+and population OT against network width.
 Kept in the repository: the README gives one command per figure.
 
 Run from the repository root, for example:  uv run python -m scripts.make_figures --figure 1
@@ -104,7 +105,7 @@ def figure_2(summary_root, out_path, width):
     exact = summarize(read_rows(summary_root / "exact_nfe" / "exact_nfe.csv"), ["coupling", "solver", "nfe"])
     nfe_values = sorted({int(k[3]) for k in trained})
     fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 2.0), sharey=True)
-    floor = 3e-6
+    floor = 1e-5
     for ax, solver in zip(axes, ("euler", "heun")):
         exact_nfes = sorted(int(n) for c, s, n in exact if c == "independent" and s == solver)
         ax.plot(exact_nfes, [exact[("independent", solver, str(n))][0] for n in exact_nfes], ":",
@@ -120,32 +121,64 @@ def figure_2(summary_root, out_path, width):
         style_rate_axis(ax, floor)
         ax.set_title(f"({'ab'[solver == 'heun']}) trained, {solver.capitalize()}", loc="left")
     axes[0].set_ylabel("obstacle-hit rate")
-    axes[1].legend(frameon=False, loc="upper right")
-    fig.tight_layout()
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=4, frameon=False, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
     fig.savefig(out_path)
     print(f"Wrote {out_path}")
 
 
-def figure_3(summary_root, out_path, nfe_small, nfe_large):
-    trained = summarize(read_rows(summary_root / "main_1d" / "main_1d.csv"), ["coupling", "width", "solver", "nfe"])
-    widths = sorted({int(k[1]) for k in trained})
-    fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 2.0), sharey=True)
-    floor = 3e-6
-    for ax, nfe, letter in ((axes[0], nfe_small, "a"), (axes[1], nfe_large, "b")):
-        for coupling in ("independent", "population_ot", "minibatch_ot"):
-            stats = [trained[(coupling, str(w), "euler", str(nfe))] for w in widths]
-            means = np.maximum([s[0] for s in stats], floor)
-            stds = np.array([s[1] for s in stats])
-            ax.errorbar(widths, means, yerr=[np.minimum(stds, means - floor), stds], color=COLORS[coupling],
-                        marker="o", markersize=3.5, capsize=2, label=LABELS[coupling])
-        ax.set_xscale("log", base=2)
-        ax.set_xticks(widths)
-        ax.set_xticklabels([str(w) for w in widths])
-        ax.set_xlabel("width (units per hidden layer)")
-        style_rate_axis(ax, floor)
-        ax.set_title(f"({letter}) Euler, NFE = {nfe}", loc="left")
-    axes[0].set_ylabel("obstacle-hit rate")
-    axes[1].legend(frameon=False, loc="upper right")
+# Line styles for NFE values in Figure 3: one neutral ink, distinguished by marker and dash.
+NFE_STYLES = {1: ("#9a9a9a", "o", "-"), 8: ("#5f5f5f", "s", "--"), 128: ("#1f1f1f", "^", ":")}
+
+
+def figure_3(summary_root, out_path, width, nfe_values):
+    """(a) From independent (B = 1) through minibatch OT to population OT (B = infinity) at one
+    width. (b) Population OT against width. Both with Euler at a few NFE values."""
+    main = summarize(read_rows(summary_root / "main_1d" / "main_1d.csv"),
+                     ["coupling", "ot_batch_size", "width", "solver", "nfe"])
+    ablation = summarize(read_rows(summary_root / "batch_size_1d" / "batch_size_1d.csv"),
+                         ["coupling", "ot_batch_size", "width", "solver", "nfe"])
+    stats_all = {**main, **ablation}
+    batch_sizes = sorted({int(k[1]) for k in stats_all if k[0] == "minibatch_ot" and k[2] == str(width)})
+    # Position on the x axis: log2 B, with the independent coupling at B = 1 and population OT
+    # drawn two octaves after the largest B.
+    positions = [0] + [int(np.log2(b)) for b in batch_sizes] + [int(np.log2(batch_sizes[-1])) + 2]
+    tick_labels = ["1\n(indep.)"] + [str(b) for b in batch_sizes] + ["$\\infty$\n(pop. OT)"]
+    keys = ([("independent", "", str(width))] + [("minibatch_ot", str(b), str(width)) for b in batch_sizes]
+            + [("population_ot", "", str(width))])
+
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 2.1), sharey=True)
+    floor = 1e-5
+    for nfe in nfe_values:
+        color, marker, dash = NFE_STYLES[nfe]
+        stats = [stats_all[key + ("euler", str(nfe))] for key in keys]
+        means = np.maximum([s[0] for s in stats], floor)
+        stds = np.array([s[1] for s in stats])
+        ax_a.errorbar(positions, means, yerr=[np.minimum(stds, means - floor), stds], color=color, marker=marker,
+                      markersize=3.5, linestyle=dash, capsize=2, label=f"NFE = {nfe}")
+    ax_a.set_xticks(positions)
+    ax_a.set_xticklabels(tick_labels)
+    ax_a.set_xlabel("re-pairing group size $B$")
+    ax_a.set_title(f"(a) from independent to OT (width {width})", loc="left")
+    style_rate_axis(ax_a, floor)
+    ax_a.set_ylabel("obstacle-hit rate")
+
+    widths = sorted({int(k[2]) for k in main if k[0] == "population_ot"})
+    for nfe in nfe_values:
+        color, marker, dash = NFE_STYLES[nfe]
+        stats = [main[("population_ot", "", str(w), "euler", str(nfe))] for w in widths]
+        means = np.maximum([s[0] for s in stats], floor)
+        stds = np.array([s[1] for s in stats])
+        ax_b.errorbar(widths, means, yerr=[np.minimum(stds, means - floor), stds], color=color, marker=marker,
+                      markersize=3.5, linestyle=dash, capsize=2, label=f"NFE = {nfe}")
+    ax_b.set_xscale("log", base=2)
+    ax_b.set_xticks(widths)
+    ax_b.set_xticklabels([str(w) for w in widths])
+    ax_b.set_xlabel("width (units per hidden layer)")
+    ax_b.set_title("(b) population OT vs. width", loc="left")
+    style_rate_axis(ax_b, floor)
+    ax_b.legend(frameon=False, loc="upper right")
     fig.tight_layout()
     fig.savefig(out_path)
     print(f"Wrote {out_path}")
@@ -154,9 +187,10 @@ def figure_3(summary_root, out_path, nfe_small, nfe_large):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--figure", type=int, choices=(1, 2, 3), required=True, help="Which figure to draw.")
-    parser.add_argument("--width", type=int, default=256, help="Network width shown in Figure 2.")
-    parser.add_argument("--nfe-small", type=int, default=1, help="Small NFE shown in Figure 3 (a).")
-    parser.add_argument("--nfe-large", type=int, default=128, help="Large NFE shown in Figure 3 (b).")
+    parser.add_argument("--width", type=int, default=128,
+                        help="Network width shown in Figure 2 and Figure 3 (a); the B ablation uses 128.")
+    parser.add_argument("--nfe-values", nargs="+", type=int, choices=sorted(NFE_STYLES), default=[1, 8, 128],
+                        help="Euler NFE values drawn in Figure 3.")
     parser.add_argument("--summary-root", default="results/summary", help="Folder with the result tables.")
     parser.add_argument("--out-dir", default="paper/figures", help="Folder for the figure files.")
     args = parser.parse_args()
@@ -169,7 +203,7 @@ def main():
     elif args.figure == 2:
         figure_2(summary_root, out_path, args.width)
     else:
-        figure_3(summary_root, out_path, args.nfe_small, args.nfe_large)
+        figure_3(summary_root, out_path, args.width, args.nfe_values)
 
 
 if __name__ == "__main__":

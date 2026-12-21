@@ -24,6 +24,8 @@
 \usepackage{xcolor}
 \usepackage{graphicx}
 
+\newcommand{\E}{\mathbb{E}}
+
 \title{When Does a Few-Step Flow Policy Average Two Modes?}
 
 \author{%
@@ -35,10 +37,189 @@
 \maketitle
 
 \begin{abstract}
-  Placeholder.
+  ABSTRACT
 \end{abstract}
 
 \section{Question}
-Placeholder.
+\label{sec:question}
+
+Lecture~24 (Example~3.3) gives a one-dimensional picture of why robot policies are trained as
+generative models: half of the demonstrations pass an obstacle on the left and half on the
+right, $a \sim \tfrac12\mathcal{N}(-1, 0.1^2) + \tfrac12\mathcal{N}(+1, 0.1^2)$ with the
+obstacle $|a| < 0.5$. Regression returns the mean $a = 0$, which is inside the obstacle, while
+sampling from a flow model picks one of the two ways. The sampling result in the lecture,
+however, uses 200 Heun steps of the exact velocity, whereas deployed policies use few steps:
+Diffusion Policy runs 10 DDIM steps on the real robot~\cite{chi2023diffusion} and $\pi_0$ runs
+10 Euler steps~\cite{black2024pi0} (Lecture~24, slides 17 and 20). With one Euler step a flow
+model returns exactly the regression answer (Lecture~06, Example~3.1). This report asks how
+many velocity evaluations (NFE) a flow model needs before it stops putting actions in the
+obstacle, and whether pairing noise with data by optimal transport (OT, Lecture~11) changes the
+answer.
+
+Our proposal stated a hypothesis for the second part. With the independent coupling, the
+actions in the obstacle are discretization error and should decrease as the NFE grows. With an
+OT coupling the paths are straight, so the remaining actions in the obstacle should come from
+the network's approximation of the steep middle of the OT map; they should decrease with a
+larger network but not with more steps. The hypothesis is refuted if, at a fixed network size,
+the OT obstacle-hit rate keeps falling as the NFE increases.
+
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Target and paths.} We follow the notation of the course. The noise is
+$X_0 \sim \mathcal{N}(0,1)$, the data are $X_1 = S + 0.1Z$ with $P(S=\pm1)=\tfrac12$ and
+$Z\sim\mathcal{N}(0,1)$, and $X_t = tX_1 + (1-t)X_0$ for $t\in[0,1]$. A velocity field
+$v(x,t)$ is integrated from $t=0$ to $t=1$ to generate an action $a$.
+
+\paragraph{Couplings.} \emph{Independent}: $X_0$ and $X_1$ are drawn separately; the exact
+velocity $u(z,t)=\E[X_1-X_0 \mid X_t=z]$ has the closed form of Lecture~24, slide~18.
+\emph{Population OT}: $X_1 = T(X_0)$ with $T = F^{-1}\circ\Phi$, the monotone map that is the
+optimal coupling for squared distance in one dimension (Lecture~11, Theorem~1.6); $F$ is the
+data CDF and $\Phi$ the standard normal CDF. Its paths are straight, so its exact velocity at
+a point $x$ is $T(z)-z$ for the start $z$ of the path through $x$, and one Euler step is exact
+(Lecture~06, Fact~3.2). \emph{Minibatch OT}: noise and data are drawn separately and re-paired
+inside groups of $B$ samples by the exact assignment, which in one dimension is the sorted
+order (Lecture~11, Algorithm~3.1~\cite{pooladian2023multisample,tong2024improving}); $B=256$
+unless stated.
+
+\paragraph{Solvers.} Euler and Heun (the explicit trapezoidal rule, with its correction also on
+the last step) on a uniform time grid. We compare them at equal NFE: Heun with NFE $=n$ takes
+$n/2$ steps.
+
+\paragraph{Networks.} A multilayer perceptron with three hidden layers of width
+$W\in\{32,64,128,256\}$ and SiLU activations maps $(x_t,t)$ to a velocity. It is trained by
+flow matching~\cite{lipman2022flow,liu2022flow}, regressing $X_1-X_0$ at $X_t$ with
+$t\sim\mathcal{U}[0,1]$, with Adam (learning rate $10^{-3}$, cosine decay), 20{,}000 steps and
+1{,}024 pairs per step. These settings are the same for every coupling. Each configuration is
+trained with five seeds.
+
+\paragraph{Metrics.} Every model is sampled from the same $10^5$ noise draws. We report the
+obstacle-hit rate (fraction of actions with $|a|<0.5$; resolution $10^{-5}$), the mode balance
+$P(a>0)$, and the one-dimensional Wasserstein-1 distance $W_1$ to the exact target, as the
+mean and standard deviation over the five seeds. Code and the settings of every number are in
+the repository REPOLINK.
+
+\section{Reproduction}
+\label{sec:reproduction}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/figure_1.pdf}
+  \caption{Exact velocities (no network). (a) $2\times10^5$ samples after 200 Heun steps of the
+  exact velocity of Lecture~24, slide~18 (its Fig.~3): $P(a>0)=0.4999$ and no sample in the
+  obstacle. One Euler step instead sends every sample to $a=0$ (dashed line). (b) Obstacle-hit
+  rate of the independent coupling against NFE (mean of five noise seeds; the standard deviations
+  are smaller than the markers). With the exact OT velocity no sample lands in the obstacle at
+  any NFE, which a log axis cannot show.}
+  \label{fig:reproduction}
+\end{figure}
+
+\paragraph{Lecture~24, Example~3.3.} The obstacle mass of the target is
+$\Phi(-5)-\Phi(-15)=2.87\times10^{-7}$, both from the formula on the slide and from the
+mixture CDF ($2.9\times10^{-7}$ on the slide). Integrating the exact velocity with 200 Heun
+steps from $2\times10^5$ noise draws gives $P(a>0)=0.4999$ and no sample in the obstacle; the
+smallest $|a|$ is $0.546$ (Figure~\ref{fig:reproduction}a). Both statements of the lecture's
+Fig.~3 are reproduced.
+
+\paragraph{One step returns the regression answer.} At $t=0$ the exact velocity is
+$u(z,0)=-z$, so one Euler step sends every sample to $a=0$: all $2\times10^5$ samples are
+exactly at the mean, which is what Lecture~06 (Example~3.1) shows for two Gaussians. The
+obstacle-hit rate is $100\%$.
+
+\paragraph{Few steps with exact velocities.} Figure~\ref{fig:reproduction}b repeats this for
+NFE $\in\{1,2,4,8,16\}$. For the independent coupling, Euler puts $42.1\%$, $4.77\%$,
+$0.196\%$ and $0.030\%$ of the samples in the obstacle at NFE $2,4,8,16$. These numbers match
+the check in our proposal. Heun at the same NFE puts $68.3\%$, $21.5\%$, $1.05\%$ and
+$0.023\%$ there; its first value can be checked by hand, since one Heun step maps $X_0$ to
+$X_0/2$ and $P(|X_0/2|<0.5)=68.3\%$. Euler is the better solver up to NFE~8 here; Lecture~08
+(Fig.~3) likewise reports Euler ahead at 4 calls on a six-mode mixture. With the exact OT velocity every path
+is a straight line traversed at constant speed, so Euler and Heun are exact at any NFE, and no
+sample lands in the obstacle. With exact velocities, therefore, all of the independent
+coupling's actions in the obstacle are discretization error, and the OT coupling has none.
+
+\section{Trained networks}
+\label{sec:trained}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/figure_2.pdf}
+  \caption{Obstacle-hit rate of trained networks (width 128) against NFE, mean $\pm$ one
+  standard deviation over five training seeds, all sampled from the same $10^5$ noise draws.
+  The dotted line is the exact velocity of the independent coupling (Figure~\ref{fig:reproduction}b).
+  Minibatch OT uses $B=256$.}
+  \label{fig:trained}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/figure_3.pdf}
+  \caption{(a) Re-pairing groups of size $B$ move the coupling from independent ($B=1$) to
+  population OT ($B\to\infty$); width 128, Euler. A larger $B$ lowers the rate at NFE~1 and
+  raises it at NFE~128. (b) Population OT against network width (Euler). Mean $\pm$ one standard
+  deviation over five seeds.}
+  \label{fig:coupling}
+\end{figure}
+
+\paragraph{Independent coupling.} The trained network reproduces the exact behaviour at the
+smallest budgets: at NFE~1 every width puts $100\%$ of the samples in the obstacle, and at NFE~2
+the rate is $42.0\pm0.8\%$ for width 128, against $42.1\%$ with the exact velocity
+(Figure~\ref{fig:trained}a). At larger NFE the trained rate stays above the exact one
+($1.10\pm0.04\%$ against $0.196\%$ at NFE~8), and it settles at $0.009\pm0.003\%$ at NFE~128.
+This floor is network error: it falls from $0.029\%$ at width 32 to $0.009\%$ at width 128
+($0.013\%$ at width 256).
+
+\paragraph{OT couplings at small NFE.} Both OT couplings remove most of the actions in the
+obstacle at small NFE. At NFE~1, population OT puts $1.45\pm0.05\%$ and minibatch OT
+$4.9\pm0.2\%$ of the samples in the obstacle, where the independent coupling puts all of them;
+at NFE~4 the rates are $1.04\pm0.12\%$, $0.51\pm0.13\%$ and $6.8\pm0.2\%$. Minibatch OT is worse
+than population OT at NFE~1, as expected from its pairing: a group of $B$ samples has slightly
+different numbers of left and right data, so noise near $0$ is paired with either side from
+batch to batch and the network learns an average there (the bias listed in Lecture~11).
+
+\paragraph{The hypothesis.} At a fixed width the population OT rate keeps falling as the NFE
+grows: from $1.45\%$ at NFE~1 to $0.154\%$ at NFE~128 for width 128, and from $1.16\%$ to
+$0.115\%$ for width 256 (Figures~\ref{fig:trained}a and~\ref{fig:coupling}b). This is the
+refutation condition of our proposal, so the hypothesis as stated is wrong. Its other half is
+supported only in part: a wider network lowers the NFE-1 rate from $2.06\pm0.16\%$ (width 32)
+to $1.16\pm0.02\%$ (width 256), but at NFE~128 the rate does not decrease consistently with
+width ($0.17$, $0.24$, $0.15$ and $0.115\%$, with standard deviations up to $0.14\%$). Our
+reading, which we did not test directly, is that the exact OT velocity is almost discontinuous
+near $x=0$ at early times, because $T$ rises from about $-0.5$ to $+0.5$ within
+$|z|<4\times10^{-7}$; a smooth network blurs this jump, its paths are then no longer straight,
+and more steps still help.
+
+\paragraph{A trade-off between few and many steps.} Beyond NFE~16 the order of the couplings
+reverses: at NFE~128 the independent coupling reaches $0.009\%$, minibatch OT $0.040\%$ and
+population OT $0.154\%$ (width 128). Figure~\ref{fig:coupling}a shows that the group size $B$
+moves between the two ends: from $B=16$ to $B=1024$ the NFE-1 rate falls from $25.8\%$ to
+$2.9\%$, while the NFE-128 rate rises from $0.011\%$ to $0.086\%$.
+
+\paragraph{Solvers and other metrics.} With trained networks Heun is better than Euler at
+NFE~4 to~8 for the independent coupling ($2.18\%$ against $6.82\%$ at NFE~4, width 128), the
+opposite of the exact case, and Heun at NFE~2 is unstable across seeds ($47\pm31\%$): its only
+correction evaluates the network at $t=1$ near $x=0$, where no data lie. HEUNNOTE At NFE~$\geq8$
+with Euler, the mean mode balance of every trained model lies between $0.502$ and $0.505$,
+around the fraction of positive noise draws ($0.5037$), so no coupling favours one side. The
+same imbalance keeps $W_1$ above about $0.007$ at large NFE, so we use $W_1$ only as a check;
+all values are in the repository.
+
+CHUNK
+
+\section{Limitations}
+\label{sec:limitations}
+
+Everything here concerns one target: two equal modes at a fixed distance, in one dimension
+(and a sixteen-step chunk), with no observation to condition on. Real policies are conditional,
+and Lecture~11 notes that pairing must then stay within a condition, so our OT results do not
+carry over directly. We did not vary the gap between the modes or their weights, which our
+proposal listed. All networks share one architecture and one training budget; longer training
+or other architectures may lower the floors we report. The rates come from one set of $10^5$
+noise draws (resolution $10^{-5}$), and the error bars show only the spread over training seeds.
+
+\paragraph{Use of generative AI.} AIUSE
+
+\small
+\bibliographystyle{plain}
+\bibliography{references}
 
 \end{document}

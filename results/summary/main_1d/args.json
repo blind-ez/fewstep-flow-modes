@@ -1,0 +1,42 @@
+{
+  "name": "main_1d",
+  "dim": 1,
+  "couplings": [
+    "independent",
+    "population_ot",
+    "minibatch_ot"
+  ],
+  "ot_batch_sizes": [
+    256
+  ],
+  "widths": [
+    32,
+    64,
+    128,
+    256
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "solvers": [
+    "euler",
+    "heun"
+  ],
+  "nfe_list": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128
+  ],
+  "workers": 11,
+  "runs_root": "runs",
+  "summary_root": "results/summary"
+}

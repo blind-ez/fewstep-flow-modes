@@ -1,4 +1,5 @@
 {
+  "dim": 1,
   "couplings": [
     "independent",
     "population_ot"

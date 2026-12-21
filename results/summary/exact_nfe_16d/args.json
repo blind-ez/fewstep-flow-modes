@@ -1,0 +1,26 @@
+{
+  "dim": 16,
+  "couplings": [
+    "independent"
+  ],
+  "solvers": [
+    "euler",
+    "heun"
+  ],
+  "nfe_list": [
+    1,
+    2,
+    4,
+    8,
+    16
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "n_samples": 200000,
+  "out_dir": "results/summary/exact_nfe_16d"
+}

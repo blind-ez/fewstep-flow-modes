@@ -1,0 +1,19 @@
+{
+  "command": [
+    "/home/chanhee/workspace/fewstep-flow-modes/.venv/bin/python",
+    "/home/chanhee/workspace/fewstep-flow-modes/scripts/reproduce.py"
+  ],
+  "started": "2026-12-21T16:56:40+09:00",
+  "host": "DESKTOP-LMJCJB6",
+  "git_commit": "4cd6102dde429a1b569e37b98b41bedd24047e4b",
+  "git_uncommitted": [
+    "?? results/"
+  ],
+  "git_diff": "",
+  "versions": {
+    "python": "3.12.16",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "torch": "2.16.0+cpu"
+  }
+}

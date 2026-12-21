@@ -1,0 +1,7 @@
+{
+  "n_samples": 200000,
+  "nfe": 400,
+  "solver": "heun",
+  "seed": 0,
+  "out_dir": "results/summary/reproduction"
+}

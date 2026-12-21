@@ -1,0 +1,20 @@
+{
+  "obstacle_mass_slide_formula": 2.866515718791933e-07,
+  "obstacle_mass_from_cdf": 2.8665157186802404e-07,
+  "reference_flow": {
+    "solver": "heun",
+    "nfe": 400,
+    "n_samples": 200000,
+    "mode_balance": 0.49991,
+    "obstacle_hit_rate": 0.0,
+    "samples_in_obstacle": 0,
+    "min_abs_a": 0.5457430316623095,
+    "w1": 0.0004404169908096124
+  },
+  "one_euler_step": {
+    "max_abs_a": 0.0,
+    "mean_a": 0.0,
+    "obstacle_hit_rate": 1.0,
+    "w1": 1.0
+  }
+}

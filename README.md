@@ -4,7 +4,7 @@ Code for a mini-project report in 430.758 Topics in Signal Processing (Generativ
 Models), Fall 2026. It reproduces Lecture 24, Example 3.3 (demonstrations that pass an obstacle
 on the left or on the right) and measures how often few-step sampling of a flow model puts the
 action inside the obstacle, for the independent coupling and for two optimal-transport (OT)
-couplings, with exact and with trained velocities. The report is `paper/main.pdf`.
+couplings, with exact and with trained velocities. The report source is `paper/main.tex`; build it with `cd paper && latexmk -pdf main.tex`.
 
 ## Setup
 
@@ -61,6 +61,12 @@ uv run python -m scripts.exact_nfe --dim 16 --couplings independent --solvers eu
 uv run python -m scripts.sweep --name chunk_16d --dim 16 --couplings independent minibatch_ot --ot-batch-sizes 256 --widths 256 --seeds 0 1 2 3 4 --solvers euler heun --nfe-list 1 2 4 8 16 32 64 128 --workers 6
 ```
 
+**The diagnostics in Section 4 (no training; needs the saved networks of `main_1d` in `runs/`; about a minute).**
+
+```
+uv run python -m scripts.diagnose --threads 8
+```
+
 Where the numbers in the report come from:
 
 | Report | File in `results/summary/` |
@@ -69,6 +75,8 @@ Where the numbers in the report come from:
 | Section 4, Figures 2 and 3 | `main_1d/main_1d.csv`, `batch_size_1d/batch_size_1d.csv` |
 | Section 4, solver paragraph | `exact_nfe_t_max_0.95/exact_nfe.csv` (and the two files above) |
 | Sixteen-step chunk | `exact_nfe_16d/exact_nfe.csv`, `chunk_16d/chunk_16d.csv` |
+| Section 4, diagnostics (population OT at NFE 1024 and with an exact first step, minibatch OT prediction, Heun at t = 1) | `diagnostics/first_step.csv`, `diagnostics/minibatch_mean.csv`, `diagnostics/heun_t1.csv` |
+| Section 4, fraction of positive noise draws (0.5037) | the evaluation noise of `scripts/evaluate.py` (`EVAL_SEED`, 10⁵ draws) |
 
 Each sweep table has one row per run, solver and NFE; the training settings of every run are in
 the `run_args.jsonl` next to it. The raw runs (weights and logs) are written to `runs/`, which

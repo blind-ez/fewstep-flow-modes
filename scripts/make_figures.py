@@ -94,7 +94,7 @@ def figure_1(summary_root, out_path):
     style_rate_axis(ax_b, 1e-4)
     ax_b.set_ylabel("obstacle-hit rate")
     ax_b.set_title("(b) exact velocity vs. NFE", loc="left")
-    ax_b.legend(frameon=False, loc="lower left")
+    ax_b.legend(frameon=False, loc="lower left", handlelength=3)
     fig.tight_layout()
     fig.savefig(out_path)
     print(f"Wrote {out_path}")
@@ -178,7 +178,8 @@ def figure_3(summary_root, out_path, width, nfe_values):
     ax_b.set_xlabel("width (units per hidden layer)")
     ax_b.set_title("(b) population OT vs. width", loc="left")
     style_rate_axis(ax_b, floor)
-    ax_b.legend(frameon=False, loc="upper right")
+    ax_b.legend(frameon=False, loc="lower center", ncol=3, handlelength=1.6, columnspacing=0.8,
+                handletextpad=0.4, borderaxespad=0.1)
     fig.tight_layout()
     fig.savefig(out_path)
     print(f"Wrote {out_path}")

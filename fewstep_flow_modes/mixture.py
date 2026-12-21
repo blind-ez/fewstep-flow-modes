@@ -6,6 +6,8 @@ lecture's a ~ 1/2 N(-1, 0.1^2) + 1/2 N(+1, 0.1^2); with dim = 16 it is an action
 left or right choice is shared by all steps. The noise is X0 ~ N(0, I).
 """
 
+import functools
+
 import numpy as np
 from scipy.special import ndtr
 
@@ -69,22 +71,37 @@ def ot_map(x0, iterations=80):
     return np.where(x0 > 0, -a, a)
 
 
+@functools.lru_cache(maxsize=1)
+def ot_map_table(z_max=9.0):
+    """Tabulate T on a grid that is very fine near z = 0, where T is almost a jump.
+
+    Returns (z_grid, t_grid). Interpolating this table is much faster than the bisection in
+    ot_map and agrees with it to about 1e-6; it is used during training and sampling.
+    """
+    fine = np.linspace(0.0, 1e-5, 20001)
+    coarse = np.geomspace(1e-5, z_max, 200000)[1:]
+    positive = np.concatenate([fine, coarse])
+    z_grid = np.concatenate([-positive[::-1], positive[1:]])
+    return z_grid, ot_map(z_grid)
+
+
+def ot_map_interpolated(x0):
+    """Return T(x0) by linear interpolation of ot_map_table."""
+    z_grid, t_grid = ot_map_table()
+    return np.interp(x0, z_grid, t_grid)
+
+
 class ExactOTVelocity:
     """The exact velocity of the population OT coupling in one dimension.
 
     Under this coupling every path is the straight line x = (1 - t) z + t T(z) from its start z,
     and its velocity is T(z) - z. To evaluate the velocity at a point x and time t we find the
-    start z of the path through x. We tabulate T once on a grid that is very fine near z = 0,
-    where T is almost a jump, and invert the increasing function z -> (1 - t) z + t T(z) by
-    linear interpolation.
+    start z of the path through x by inverting the increasing function z -> (1 - t) z + t T(z)
+    on the table of ot_map_table with linear interpolation.
     """
 
-    def __init__(self, z_max=9.0):
-        fine = np.linspace(0.0, 1e-5, 20001)
-        coarse = np.geomspace(1e-5, z_max, 200000)[1:]
-        positive = np.concatenate([fine, coarse])
-        self.z_grid = np.concatenate([-positive[::-1], positive[1:]])
-        self.t_grid = ot_map(self.z_grid)
+    def __init__(self):
+        self.z_grid, self.t_grid = ot_map_table()
 
     def __call__(self, x, t):
         if x.shape[1] != 1:

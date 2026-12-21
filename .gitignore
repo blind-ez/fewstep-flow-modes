@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Raw run outputs (checkpoints, per-run sample files). Summary tables that the
+# report cites are written under results/summary/ and are committed.
+runs/
+
+# LaTeX build files
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/*.bbl
+paper/*.blg
+paper/main.pdf

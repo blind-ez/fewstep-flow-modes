@@ -5,9 +5,12 @@ population OT coupling it is the exact OT velocity. Any error here comes from th
 The script writes exact_nfe.csv into --out-dir, together with args.json and run_info.json.
 Kept in the repository: it produces the exact-velocity results of the report.
 
+With --t-max below 1 the velocity is evaluated at min(t, t_max), which tests how much the
+velocity near t = 1 matters for each solver.
+
 Run from the repository root, for example:
   uv run python -m scripts.exact_nfe --dim 1 --couplings independent population_ot \
-      --solvers euler heun --nfe-list 1 2 4 8 16 --seeds 0 1 2 3 4
+      --solvers euler heun --nfe-list 1 2 4 8 16 --seeds 0 1 2 3 4 --t-max 1
 """
 
 import argparse
@@ -34,6 +37,9 @@ def main():
     parser.add_argument("--nfe-list", nargs="+", type=int, required=True,
                         help="Numbers of velocity evaluations. Heun is skipped for odd values.")
     parser.add_argument("--seeds", nargs="+", type=int, required=True, help="Seeds of the noise samples.")
+    parser.add_argument("--t-max", type=float, required=True,
+                        help="Evaluate the velocity at min(t, t_max). 1 leaves it unchanged; a value below 1 "
+                             "replaces the velocity near t = 1, which only Heun's last correction reads at small NFE.")
     parser.add_argument("--n-samples", type=int, default=200_000, help="Samples per seed.")
     parser.add_argument("--out-dir", default="results/summary/exact_nfe", help="Output folder.")
     args = parser.parse_args()
@@ -53,10 +59,12 @@ def main():
                 for nfe in args.nfe_list:
                     if solver == "heun" and nfe % 2 != 0:
                         continue
-                    a = integrate(velocities[coupling], x0, nfe, solver)
+                    base = velocities[coupling]
+                    a = integrate(lambda x, t: base(x, min(t, args.t_max)), x0, nfe, solver)
                     row = {
                         "coupling": coupling,
                         "dim": args.dim,
+                        "t_max": args.t_max,
                         "solver": solver,
                         "nfe": nfe,
                         "seed": seed,

@@ -71,7 +71,7 @@ def figure_1(summary_root, out_path):
     hist = np.load(summary_root / "reproduction" / "reproduction_hist.npz")
     exact = summarize(read_rows(summary_root / "exact_nfe" / "exact_nfe.csv"), ["coupling", "solver", "nfe"])
 
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 1.9), gridspec_kw={"width_ratios": [1.1, 1]})
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 1.65), gridspec_kw={"width_ratios": [1.1, 1]})
     edges = hist["edges"]
     centers = 0.5 * (edges[:-1] + edges[1:])
     ax_a.axvspan(-OBSTACLE_HALF_WIDTH, OBSTACLE_HALF_WIDTH, color=OBSTACLE_FILL, zorder=0)
@@ -104,7 +104,7 @@ def figure_2(summary_root, out_path, width):
     trained = summarize(read_rows(summary_root / "main_1d" / "main_1d.csv"), ["coupling", "width", "solver", "nfe"])
     exact = summarize(read_rows(summary_root / "exact_nfe" / "exact_nfe.csv"), ["coupling", "solver", "nfe"])
     nfe_values = sorted({int(k[3]) for k in trained})
-    fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 2.0), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 1.72), sharey=True)
     floor = 1e-5
     for ax, solver in zip(axes, ("euler", "heun")):
         exact_nfes = sorted(int(n) for c, s, n in exact if c == "independent" and s == solver)
@@ -148,7 +148,7 @@ def figure_3(summary_root, out_path, width, nfe_values):
     keys = ([("independent", "", str(width))] + [("minibatch_ot", str(b), str(width)) for b in batch_sizes]
             + [("population_ot", "", str(width))])
 
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 2.1), sharey=True)
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(TEXT_WIDTH_INCHES, 1.75), sharey=True)
     floor = 1e-5
     for nfe in nfe_values:
         color, marker, dash = NFE_STYLES[nfe]

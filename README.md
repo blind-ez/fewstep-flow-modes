@@ -24,7 +24,55 @@ Every command is run from the repository root. Each writes its numbers to `resul
 (already committed, so the figure commands also work on their own) and records its arguments,
 command line and git commit in `args.json` and `run_info.json` next to the numbers.
 
-COMMANDS_PLACEHOLDER
+Times are wall-clock on a 16-core desktop CPU; each run uses one thread.
+
+**Section 3 and Figure 1 (reproduction, exact velocities; under a minute).**
+
+```
+uv run python -m scripts.reproduce
+uv run python -m scripts.exact_nfe --dim 1 --couplings independent population_ot --solvers euler heun --nfe-list 1 2 4 8 16 --seeds 0 1 2 3 4 --t-max 1
+uv run python -m scripts.make_figures --figure 1
+```
+
+**The solver paragraph of Section 4 (exact velocity evaluated at min(t, 0.95); under a minute).**
+
+```
+uv run python -m scripts.exact_nfe --dim 1 --couplings independent --solvers euler heun --nfe-list 1 2 4 8 16 --seeds 0 1 2 3 4 --t-max 0.95 --out-dir results/summary/exact_nfe_t_max_0.95
+```
+
+**Figure 2 and Section 4 (60 trained runs; about 45 minutes with 11 workers).**
+
+```
+uv run python -m scripts.sweep --name main_1d --dim 1 --couplings independent population_ot minibatch_ot --ot-batch-sizes 256 --widths 32 64 128 256 --seeds 0 1 2 3 4 --solvers euler heun --nfe-list 1 2 4 8 16 32 64 128 --workers 11
+uv run python -m scripts.make_figures --figure 2
+```
+
+**Figure 3 (the B ablation, 15 more runs; about 30 minutes with 4 workers; needs `main_1d` too).**
+
+```
+uv run python -m scripts.sweep --name batch_size_1d --dim 1 --couplings minibatch_ot --ot-batch-sizes 16 64 1024 --widths 128 --seeds 0 1 2 3 4 --solvers euler heun --nfe-list 1 2 4 8 16 32 64 128 --workers 4
+uv run python -m scripts.make_figures --figure 3
+```
+
+**The sixteen-step chunk in Section 4 (10 runs; about 35 minutes with 6 workers).**
+
+```
+uv run python -m scripts.exact_nfe --dim 16 --couplings independent --solvers euler heun --nfe-list 1 2 4 8 16 --seeds 0 1 2 3 4 --t-max 1 --out-dir results/summary/exact_nfe_16d
+uv run python -m scripts.sweep --name chunk_16d --dim 16 --couplings independent minibatch_ot --ot-batch-sizes 256 --widths 256 --seeds 0 1 2 3 4 --solvers euler heun --nfe-list 1 2 4 8 16 32 64 128 --workers 6
+```
+
+Where the numbers in the report come from:
+
+| Report | File in `results/summary/` |
+|---|---|
+| Section 3, Figure 1 | `reproduction/reproduction.json`, `exact_nfe/exact_nfe.csv` |
+| Section 4, Figures 2 and 3 | `main_1d/main_1d.csv`, `batch_size_1d/batch_size_1d.csv` |
+| Section 4, solver paragraph | `exact_nfe_t_max_0.95/exact_nfe.csv` (and the two files above) |
+| Sixteen-step chunk | `exact_nfe_16d/exact_nfe.csv`, `chunk_16d/chunk_16d.csv` |
+
+Each sweep table has one row per run, solver and NFE; the training settings of every run are in
+the `run_args.jsonl` next to it. The raw runs (weights and logs) are written to `runs/`, which
+is not committed.
 
 ## Layout
 

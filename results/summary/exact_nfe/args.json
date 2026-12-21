@@ -22,6 +22,7 @@
     3,
     4
   ],
+  "t_max": 1.0,
   "n_samples": 200000,
   "out_dir": "results/summary/exact_nfe"
 }

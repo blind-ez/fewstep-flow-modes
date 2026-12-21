@@ -6,7 +6,7 @@ The script writes exact_nfe.csv into --out-dir, together with args.json and run_
 Kept in the repository: it produces the exact-velocity results of the report.
 
 Run from the repository root, for example:
-  uv run python -m scripts.exact_nfe --couplings independent population_ot \
+  uv run python -m scripts.exact_nfe --dim 1 --couplings independent population_ot \
       --solvers euler heun --nfe-list 1 2 4 8 16 --seeds 0 1 2 3 4
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from fewstep_flow_modes.metrics import mode_balance, obstacle_hit_rate, w1_to_mixture
+from fewstep_flow_modes.metrics import mode_balance, mode_switch_rate, obstacle_hit_rate, w1_to_mixture
 from fewstep_flow_modes.mixture import ExactOTVelocity, exact_velocity
 from fewstep_flow_modes.runinfo import save_run_info
 from fewstep_flow_modes.sampling import SOLVERS, integrate
@@ -26,8 +26,10 @@ EXACT_COUPLINGS = ("independent", "population_ot")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dim", type=int, choices=(1, 16), required=True,
+                        help="1 for the single action of L24 Ex. 3.3, 16 for an action chunk.")
     parser.add_argument("--couplings", nargs="+", choices=EXACT_COUPLINGS, required=True,
-                        help="Couplings whose exact velocity is integrated.")
+                        help="Couplings whose exact velocity is integrated. population_ot needs --dim 1.")
     parser.add_argument("--solvers", nargs="+", choices=SOLVERS, required=True, help="Solvers to compare.")
     parser.add_argument("--nfe-list", nargs="+", type=int, required=True,
                         help="Numbers of velocity evaluations. Heun is skipped for odd values.")
@@ -35,6 +37,8 @@ def main():
     parser.add_argument("--n-samples", type=int, default=200_000, help="Samples per seed.")
     parser.add_argument("--out-dir", default="results/summary/exact_nfe", help="Output folder.")
     args = parser.parse_args()
+    if "population_ot" in args.couplings and args.dim != 1:
+        parser.error("population_ot has an exact velocity for --dim 1 only.")
     save_run_info(args.out_dir, args)
 
     velocities = {"independent": exact_velocity}
@@ -43,7 +47,7 @@ def main():
 
     rows = []
     for seed in args.seeds:
-        x0 = np.random.default_rng(seed).standard_normal((args.n_samples, 1))
+        x0 = np.random.default_rng(seed).standard_normal((args.n_samples, args.dim))
         for coupling in args.couplings:
             for solver in args.solvers:
                 for nfe in args.nfe_list:
@@ -52,12 +56,14 @@ def main():
                     a = integrate(velocities[coupling], x0, nfe, solver)
                     row = {
                         "coupling": coupling,
+                        "dim": args.dim,
                         "solver": solver,
                         "nfe": nfe,
                         "seed": seed,
                         "obstacle_hit_rate": obstacle_hit_rate(a),
                         "mode_balance": mode_balance(a),
-                        "w1": w1_to_mixture(a),
+                        "w1": w1_to_mixture(a) if args.dim == 1 else "",
+                        "mode_switch_rate": mode_switch_rate(a) if args.dim > 1 else "",
                     }
                     rows.append(row)
                     print(row)
